@@ -17,106 +17,35 @@ jobs:
           python-version: '3.11'
       - run: pip install playwright
       - run: python -m playwright install --with-deps chromium
-      - name: Probe public listings and check migration fixture
+      - name: Validate production scraper without publishing
         run: |
+          python -m py_compile scripts/bjtu_electrical_rss.py
+          python scripts/bjtu_electrical_rss.py --preview-dir /tmp/bjtu-preview
           python - <<'PY'
-          import asyncio, hashlib, json, re
-          from collections import Counter
+          import json
           from pathlib import Path
-          from urllib.parse import urlparse, parse_qs
-          from playwright.async_api import async_playwright, TimeoutError
-          from scripts import bjtu_electrical_rss as old
-          
-          BASE=old.BASE
-          SELECTOR='a[href*="/show?"],a[href*="recruitmentinfoForm.html?"],a[href*="recruitmentFairForm.html?"]'
-          KNOWN=BASE+'/f/recruitmentinfo/show?recruitmentId=068180a8c6a44f2698a6cc7aab7e1a07'
-          
-          def key(url):
-              u=urlparse(url)
-              if u.scheme!='https' or u.netloc!='job.bjtu.edu.cn': return None
-              paths={
-                  '/f/recruitmentinfo/show':('job','recruitmentId'),
-                  '/frontpage/bjtu/html/recruitmentinfoForm.html':('job','positionDetailId'),
-                  '/f/recruitmentFair/show':('fair','recruitmentFairId'),
-                  '/frontpage/bjtu/html/recruitmentFairForm.html':('fair-new','id'),
-                  '/f/bilateralchosefair/show':('bilateral','id'),
-              }
-              t,p=paths.get(u.path,(None,None))
-              k=parse_qs(u.query).get(p,[''])[0]
-              return (t,k) if t and re.fullmatch(r'[a-fA-F0-9]{32}',k) else None
-          
-          def migration(legacy,target):
-              # Only treat a same-ID pair as one identity when the school's redirect verifies it.
-              assert key(legacy)==key(target) and key(target) is not None
-              before=json.loads(Path('docs/bjtu-electrical-state.json').read_text())['items']
-              counts=Counter(v['link'].split('/')[4] for v in before.values())
-              assert all(counts[k]>0 for k in ('recruitmentinfo','recruitmentFair','bilateralchosefair'))
-              assert all(hashlib.sha256(v['link'].encode()).hexdigest()[:24]==v['id'] for v in before.values())
-              guid=hashlib.sha256(legacy.encode()).hexdigest()[:24]
-              seed={'id':guid,'first_seen':'2026-12-04T00:00:00Z','link':legacy,'title':'天津轨道交通集团有限公司','matched_by':'major'}
-              assert not old.accept(seed['title'])
-              state={**before,guid:seed}
-              state[guid]={**state[guid],'link':target}
-              second_pass=dict(state)
-              assert second_pass[guid]['id']==guid and second_pass[guid]['first_seen']==seed['first_seen']
-              assert len(second_pass)==len(before)+1 and all(second_pass[k]==v for k,v in before.items())
-              print('MIGRATION FIXTURE: historical records',dict(counts),'GUID/date retained; second-pass detail match retained',flush=True)
-          
-          async def anchors(page):
-              return await page.locator(SELECTOR).evaluate_all("(ls)=>ls.map(a=>({href:a.href,title:(a.title||a.innerText||'').trim()})).filter(x=>x.title)")
-          
-          async def listing(ctx,label,url):
-              page=await ctx.new_page()
-              requests=Counter()
-              page.on('response',lambda r:requests.update([(r.request.resource_type,r.status)]) if r.request.resource_type in ('xhr','fetch') else None)
-              try:
-                  resp=await page.goto(url,wait_until='domcontentloaded',timeout=35000)
-                  initial=len(await anchors(page))
-                  try: await page.locator(SELECTOR).first.wait_for(state='visible',timeout=25000)
-                  except TimeoutError: pass
-                  rows=await anchors(page)
-                  print(label,'http',resp.status if resp else None,'initial',initial,'ready',len(rows),'paths',dict(Counter(urlparse(x['href']).path for x in rows)),'old-title-matches',sum(old.valid_url(x['href']) and old.accept(x['title']) for x in rows),'xhr-status',dict(requests),flush=True)
-                  page2=None
-                  if label=='jobs' and rows:
-                      next_=page.get_by_text('下一页',exact=True)
-                      if await next_.count() and await next_.first.is_visible():
-                          await next_.first.click(timeout=6000)
-                          try:
-                              await page.wait_for_function("(a)=>{const n=document.querySelector(a.selector);return n && n.href!==a.first}",arg={'selector':SELECTOR,'first':rows[0]['href']},timeout=12000)
-                              after=await anchors(page)
-                              page2=len({x['href'] for x in after}-{x['href'] for x in rows})
-                          except TimeoutError: page2=0
-                          print('JOBS PAGE 2 distinct',page2,flush=True)
-                  return rows,page2
-              finally:
-                  await page.close()
-          
-          async def main():
-              async with async_playwright() as p:
-                  br=await p.chromium.launch(args=['--no-sandbox'])
-                  ctx=await br.new_context(locale='zh-CN')
-                  results=await asyncio.gather(*(listing(ctx,label,url) for label,url in zip(('home','jobs','fairs'),old.URLS)),return_exceptions=True)
-                  for name,result in zip(('home','jobs','fairs'),results):
-                      if isinstance(result,Exception): print(name,'FAILED',type(result).__name__,str(result).splitlines()[0],flush=True)
-                  page=await ctx.new_page()
-                  try:
-                      resp=await page.goto(KNOWN,wait_until='domcontentloaded',timeout=35000)
-                      major=page.locator('td').filter(has_text=re.compile(r'^\s*需求专业[：:]')).first
-                      await major.wait_for(state='visible',timeout=20000)
-                      match='电气' in await major.inner_text()
-                      print('DETAIL','http',resp.status if resp else None,'redirect',urlparse(page.url).path,'electrical-major',match,flush=True)
-                      assert match
-                      migration(KNOWN,page.url)
-                  except (TimeoutError,AssertionError) as e:
-                      print('DETAIL NOT VERIFIED',type(e).__name__,str(e).splitlines()[:1],flush=True)
-                      raise
-                  finally:
-                      await br.close()
-                  assert not isinstance(results[1],Exception) and results[1][0], 'live job list did not load'
-                  assert results[1][1], 'second page not verified'
-          
-          asyncio.run(main())
+          from xml.etree import ElementTree as ET
+          from scripts import bjtu_electrical_rss as s
+          original=json.loads(Path('docs/bjtu-electrical-state.json').read_text())['items']
+          out=Path('/tmp/bjtu-preview')
+          state=json.loads((out/'bjtu-electrical-state.json').read_text())['items']
+          nodes=ET.parse(out/'bjtu-electrical.xml').findall('./channel/item')
+          ids=[e.findtext('guid') for e in nodes]
+          assert len(ids)==len(set(ids))==len(state) and set(ids)==set(state)
+          assert all(k in state and state[k]['first_seen']==r['first_seen'] for k,r in original.items())
+          new=[v for k,v in state.items() if k not in original]
+          assert new and any(v.get('basis')=='需求专业' for v in new), 'no new detail-verified electrical roles'
+          t=next(v for v in new if '电气' in v.get('major','') and not s.accept(v['title']))
+          alias={**t,'link':t['resolved']}
+          again=s.merge(state,[alias],'2026-12-31T01:00:00+00:00')
+          assert len(again)==len(state) and again[t['id']]['first_seen']==t['first_seen']
+          assert s.merge(again,[],'2026-12-31T02:00:00+00:00')[t['id']]==again[t['id']]
+          print('VERIFIED kept',len(original),'added',len(new),'title-only miss',t['title'])
+          for f in (out/'bjtu-electrical-state.json',out/'bjtu-electrical.xml'):
+              value=f.read_text()
+              for i in range(0,len(value),3000):
+                  print('PREVIEW '+json.dumps([f.name,i,value[i:i+3000]],ensure_ascii=False))
           PY
-      - name: Verify that tracked files did not change
+      - name: Verify no repository files were written
         if: always()
         run: git diff --exit-code -- docs/
