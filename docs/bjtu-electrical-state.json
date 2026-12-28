@@ -1,5 +1,25 @@
 {
   "items": {
+    "56f22bf3d4fe75fd97408170": {
+      "title": "天津市政工程设计研究总院有限公司",
+      "link": "https://job.bjtu.edu.cn/f/recruitmentinfo/show?recruitmentId=45cf949c10a5408b8c677103cd049276",
+      "resolved": "https://job.bjtu.edu.cn/frontpage/bjtu/html/recruitmentinfoForm.html?positionDetailId=45cf949c10a5408b8c677103cd049276&",
+      "major": "交通工程,交通运输规划与管理,环境工程,道路与铁道工程,电气工程",
+      "location": "天津市和平区",
+      "basis": "需求专业",
+      "id": "56f22bf3d4fe75fd97408170",
+      "first_seen": "2026-12-28T22:30:25.045260+00:00"
+    },
+    "11fc339b534dc0f7c6061638": {
+      "title": "广州市市政工程设计研究总院有限公司 2027届校园招聘",
+      "link": "https://job.bjtu.edu.cn/f/recruitmentinfo/show?recruitmentId=c479b1bca3d74eefb36b3c9739c46a2f",
+      "resolved": "https://job.bjtu.edu.cn/frontpage/bjtu/html/recruitmentinfoForm.html?positionDetailId=c479b1bca3d74eefb36b3c9739c46a2f&",
+      "major": "环境工程,环境科学与工程,土木类(智慧建造与智慧环境),城乡规划,建筑,道路与铁道工程,土木类(智慧建造与智慧环境),土木工程,交通运输,土木水利,电气工程及其自动化,电子信息类,电气工程",
+      "location": "广东省广州市",
+      "basis": "需求专业",
+      "id": "11fc339b534dc0f7c6061638",
+      "first_seen": "2026-12-28T22:30:25.045260+00:00"
+    },
     "df1f4604a98d9e9fe08c2877": {
       "title": "四川华 鲲振宇智能科技有限 责任公司",
       "link": "https://job.bjtu.edu.cn/f/recruitmentinfo/show?recruitmentId=51adcf8dbe2a4fe2ace17697d2608845",
@@ -222,7 +242,11 @@
       "link": "https://job.bjtu.edu.cn/f/recruitmentinfo/show?recruitmentId=e31cfa2103b94e0c994e20c3c169935e",
       "id": "585141fd88aecf6cf7faf44b",
       "origin": "https://job.bjtu.edu.cn/frontpage/bjtu/html/recruitmentinfoList.html",
-      "first_seen": "2026-11-17T07:56:47.101143+00:00"
+      "first_seen": "2026-11-17T07:56:47.101143+00:00",
+      "resolved": "https://job.bjtu.edu.cn/frontpage/bjtu/html/recruitmentinfoForm.html?positionDetailId=e31cfa2103b94e0c994e20c3c169935e&",
+      "major": "不限专业",
+      "location": "广东省东莞市",
+      "basis": "招聘标题"
     },
     "0e6106f7d2a6346a5d9bb3c8": {
       "title": "石家庄科林电气股份有限公司 2027届校园招聘",
